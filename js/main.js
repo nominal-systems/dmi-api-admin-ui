@@ -16,6 +16,7 @@ import { providerConfigurations } from './provider-configurations'
 import { providerConfigurationPage } from './provider-configuration-page'
 import { externalRequests } from './external-requests'
 import republishPanel from './republish-panel'
+import reportPdfPanel from './report-pdf-panel'
 import dateDirective from './directives/dateDirective'
 import codeDirective from './directives/codeDirective'
 import config from './config'
@@ -201,6 +202,7 @@ window.dashboard = dashboard
 window.events = events
 window.eventPage = eventPage
 window.republishPanel = republishPanel
+window.reportPdfPanel = reportPdfPanel
 window.refs = refs
 window.providers = providers
 window.integrations = integrations
