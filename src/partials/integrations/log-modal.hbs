@@ -39,7 +39,8 @@
             </thead>
             <tbody class="bg-white divide-y dark:divide-gray-700 dark:bg-gray-800">
             <template x-for="entry in entries" :key="entry.id">
-              <tr class="text-sm text-gray-700 dark:text-gray-400">
+              <!-- Top-aligned: a long error makes a tall row, and its date, action and author stay at its top -->
+              <tr class="text-sm text-gray-700 dark:text-gray-400 align-top">
                 <td class="px-4 py-3 whitespace-nowrap" x-date="entry.createdAt"></td>
                 <td class="px-4 py-3 capitalize" x-text="entry.action"></td>
                 <td class="px-4 py-3">
