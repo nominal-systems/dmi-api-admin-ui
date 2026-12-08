@@ -46,7 +46,7 @@ const reauthenticate = () => {
  * Core request function used by both GET and POST/PUT calls.
  * Omits the Authorization header if getToken() returns null or undefined.
  */
-const apiRequest = async (method, path, body = null, baseUrl = API_BASE_URL) => {
+const apiRequest = async (method, path, body = null, baseUrl = API_BASE_URL, { responseType = 'json' } = {}) => {
   // The page is already reloading: on APIs that predate the 401, a new request would restart the login
   if (reauthenticating && baseUrl === API_BASE_URL) {
     return new Promise(() => {});
@@ -58,7 +58,7 @@ const apiRequest = async (method, path, body = null, baseUrl = API_BASE_URL) => 
   if (token != null) {
     headers['Authorization'] = `Bearer ${token}`;
   }
-  headers['Accept'] = 'application/json';
+  headers['Accept'] = responseType === 'blob' ? '*/*' : 'application/json';
   headers['X-Requested-With'] = 'XMLHttpRequest';
   if (body !== null) {
     headers['Content-Type'] = 'application/json';
@@ -88,6 +88,11 @@ const apiRequest = async (method, path, body = null, baseUrl = API_BASE_URL) => 
       const error = new Error('Your session expired. Please reload the page to log in again.');
       error.status = 401;
       throw error;
+    }
+
+    // Non-ok responses fall through so JSON or text error bodies are parsed below
+    if (response.ok && responseType === 'blob') {
+      return { blob: await response.blob(), contentType };
     }
 
     let responseBody = null;
@@ -130,6 +135,22 @@ const apiRequest = async (method, path, body = null, baseUrl = API_BASE_URL) => 
 const apiGet = async (path, baseUrl = API_BASE_URL) => {
   try {
     const res = await apiRequest('GET', path, null, baseUrl);
+    return res;
+  } catch (error) {
+    if (error.status === 401 || error.status === 403) {
+      unsetToken();
+    }
+    throw error;
+  }
+};
+
+/**
+ * Wrapper for GET requests that returns a binary body with its content type.
+ * Clears the stored token on 401/403 so later requests don't resend it. Re-login is handled by apiRequest.
+ */
+const apiGetBlob = async (path, baseUrl = API_BASE_URL) => {
+  try {
+    const res = await apiRequest('GET', path, null, baseUrl, { responseType: 'blob' });
     return res;
   } catch (error) {
     if (error.status === 401 || error.status === 403) {
@@ -197,6 +218,16 @@ export const getEvent = async (id) => {
 
 export const republishReport = async (reportId, sourceEventId) => {
   return await apiPost(`/reports/${reportId}/republish`, sourceEventId ? { sourceEventId } : {})
+}
+
+export const getReportPresentedForm = async (reportId) => {
+  return await apiGet(`/reports/${encodeURIComponent(reportId)}/presentedForm`);
+}
+
+export const getReportPresentedFormAttachment = async (reportId, attachmentId) => {
+  return await apiGetBlob(
+    `/reports/${encodeURIComponent(reportId)}/presentedForm/${encodeURIComponent(attachmentId)}`
+  );
 }
 
 export const getIntegrations = async ({
