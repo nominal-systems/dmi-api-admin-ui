@@ -12,7 +12,7 @@
         <th class="px-4 py-3 w-[8rem]">Provider</th>
         <th class="px-4 py-3 text-center w-32">Status</th>
         <template x-if="actions">
-          <th class="px-4 py-3 text-center w-56">Actions</th>
+          <th class="px-4 py-3 text-center w-64">Actions</th>
         </template>
       </tr>
     {{/inline}}
@@ -77,7 +77,7 @@
                     </li>
                   </template>
                   <li>
-                    <a href="#" class="me-4 hover:underline" @click="await logModal.open({integration})">View log</a>
+                    <a href="#" class="hover:underline whitespace-nowrap" @click.prevent="await logModal.open({integration})">View log</a>
                   </li>
                 </ul>
               </div>

@@ -28,7 +28,7 @@
         </p>
         <!-- Scrolls inside the modal, so a full page of entries never pushes the header off the screen -->
         <div class="w-full overflow-x-auto overflow-y-auto max-h-[60vh]" x-show="!loading && entries.length > 0">
-          <table class="w-full whitespace-no-wrap">
+          <table class="w-full">
             <thead>
             <tr class="text-xs font-semibold tracking-wide text-left text-gray-500 uppercase border-b dark:border-gray-700 bg-gray-50 dark:text-gray-400 dark:bg-gray-800">
               <th class="px-4 py-3">When</th>
@@ -40,7 +40,7 @@
             <tbody class="bg-white divide-y dark:divide-gray-700 dark:bg-gray-800">
             <template x-for="entry in entries" :key="entry.id">
               <tr class="text-sm text-gray-700 dark:text-gray-400">
-                <td class="px-4 py-3" x-date="entry.createdAt"></td>
+                <td class="px-4 py-3 whitespace-nowrap" x-date="entry.createdAt"></td>
                 <td class="px-4 py-3 capitalize" x-text="entry.action"></td>
                 <td class="px-4 py-3">
                   <span x-text="entry.actor"></span>
@@ -48,11 +48,9 @@
                 </td>
                 <td class="px-4 py-3">
                   <span class="text-green-700 dark:text-green-400" x-show="!entry.error">OK</span>
-                  <!-- A delete goes ahead when its stop fails: deleted, with the stop's error as a warning -->
-                  <span class="text-yellow-700 dark:text-yellow-400" x-show="entry.error && entry.action === 'delete'"
-                        x-text="`Deleted, but: ${entry.error}`"></span>
-                  <span class="text-red-700 dark:text-red-400" x-show="entry.error && entry.action !== 'delete'"
-                        x-text="entry.error"></span>
+                  <!-- The error as recorded, and no more: a delete entry with an error may be a delete that did not
+                       happen (this table lists only integrations that are not deleted), so it does not say "deleted" -->
+                  <span class="text-red-700 dark:text-red-400" x-show="entry.error" x-text="entry.error"></span>
                 </td>
               </tr>
             </template>
