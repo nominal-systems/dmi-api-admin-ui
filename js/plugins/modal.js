@@ -13,6 +13,9 @@ export default (opts) => ({
         backdrop: 'dynamic',
         backdropClasses: 'bg-gray-900 bg-opacity-50 dark:bg-opacity-80 fixed inset-0 z-40',
         closable: true,
+        // A modal that must not close on a stray click or Escape (a delete in flight) passes
+        // { backdrop: 'static', closable: false }
+        ...opts.modalOptions,
         onShow: () => {
           if (this.onShow) {
             this.onShow(this, this.data)

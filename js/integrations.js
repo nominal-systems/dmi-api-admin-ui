@@ -1,6 +1,7 @@
 import { getIntegrationLog, getIntegrations, getOrganizations, getProviders, updateIntegrationStatus } from './api-client'
 import Alpine from 'alpinejs'
-import { delay, getIntegrationConfig, getProviderConfig, getQueryParams } from './common/utils'
+import { delay, getIntegrationConfig, getProviderConfig, getQueryParams, integrationUrl } from './common/utils'
+import { DELETED_INTEGRATION_KEY } from './constants/integrations-config'
 import table from './plugins/table'
 import modal from './plugins/modal'
 
@@ -31,6 +32,16 @@ export const integrations = {
     Alpine.store('title').set('Integrations')
   },
 
+  // Back from a delete on the integration's page: say so, once. The alert renders HTML, so only an id goes into it
+  noticeDeleted: () => {
+    const deleted = sessionStorage.getItem(DELETED_INTEGRATION_KEY)
+    if (deleted === null) return
+    sessionStorage.removeItem(DELETED_INTEGRATION_KEY)
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(deleted)) {
+      Alpine.store('alert').set('info', `Integration ${deleted} deleted.`)
+    }
+  },
+
   // Table
   table: table({
     pageSize: 10,
@@ -51,6 +62,7 @@ export const integrations = {
         const integrationConfig = getIntegrationConfig(integration.status)
         const providerConfig = getProviderConfig(integration.providerConfiguration.providerId)
         integration.providerLabel = providerConfig?.label ?? integration.providerConfiguration.providerId
+        integration.pageUrl = integrationUrl(integration.id)
         integration.operations = integrationConfig?.operations ?? []
         integration.color = integrationConfig?.color ?? 'gray'
         integration.tooltipData = Object.entries(integration.integrationOptions || {})
