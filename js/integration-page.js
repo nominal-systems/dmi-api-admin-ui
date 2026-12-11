@@ -1,5 +1,6 @@
 import Alpine from 'alpinejs'
 import { getIdFromPath, getIntegrationConfig, navigateTo } from './common/utils'
+import { DELETABLE_STATUSES, DELETED_INTEGRATION_KEY } from './constants/integrations-config'
 import moment from 'moment'
 import {
   deleteIntegration,
@@ -11,8 +12,24 @@ import {
 } from './api-client'
 import modal from './plugins/modal'
 
-// The statuses an integration can be deleted in: the engine has no jobs for it
-const DELETABLE_STATUSES = ['STOPPED', 'NEW']
+// What a failed request says, for the delete dialog: the API's message, or else the HTTP status (an error page's HTML
+// is no message), or the network error
+function failure(err) {
+  if (err.body && typeof err.body === 'object') {
+    return err.body.error || err.body.message || `HTTP ${err.status}`
+  }
+  return err.status ? `HTTP ${err.status} ${err.statusText || ''}`.trim() : err.message
+}
+
+// Whether the integration is still there: true, false (a 404), or null when that cannot be told either
+async function exists(integrationId) {
+  try {
+    await getIntegration(integrationId)
+    return true
+  } catch (err) {
+    return err.status === 404 ? false : null
+  }
+}
 
 export const integrationPage = {
   integration: {},
@@ -43,6 +60,7 @@ export const integrationPage = {
       confirmText: '',
       inProgress: false,
       error: null,
+      gone: false,
       recent: {}
     },
     onShow: (self, data) => {
@@ -50,6 +68,7 @@ export const integrationPage = {
       data.confirmText = ''
       data.inProgress = false
       data.error = null
+      data.gone = false
       // The safe choice has the focus: Enter or Space on opening cancels
       setTimeout(() => document.getElementById('delete-cancel')?.focus(), 0)
     }
@@ -143,29 +162,55 @@ export const integrationPage = {
   // 200 whether or not that stop worked: a running integration is stopped through Stop, which reports a failure, and
   // is never deleted from here
   async confirmDelete(data) {
+    const id = data.integration.id
     data.error = null
     data.inProgress = true
     try {
-      const current = await getIntegration(data.integration.id)
+      const current = await getIntegration(id)
       if (!DELETABLE_STATUSES.includes(current.status)) {
         await this.loadIntegration()
         data.integration = this.integration
-        data.error = { message: `It is ${current.status} now. Stop it first: only a stopped or new integration can be deleted.` }
-        data.inProgress = false
-        return
+        return this.deleteRefused(data,
+          `It is ${current.status} now. Stop it first: only a stopped or new integration can be deleted.`)
       }
-      await deleteIntegration(data.integration.id)
     } catch (err) {
-      data.error = {
-        message: err.status === 404
-          ? 'This integration was not found: it may have been deleted already.'
-          : `The integration was not deleted: ${err.body?.error || err.body?.message || err.message}`
+      return err.status === 404
+        ? this.deleteGone(data)
+        : this.deleteRefused(data, `The integration was not deleted: ${failure(err)}`)
+    }
+    try {
+      await deleteIntegration(id)
+    } catch (err) {
+      if (err.status === 404) {
+        return this.deleteGone(data)
       }
-      data.inProgress = false
-      return
+      // The answer can be lost after dmi-api deleted it, as when a proxy gives up while dmi-api waits for the engine:
+      // ask again before saying it was not deleted
+      const stillThere = await exists(id)
+      if (stillThere === true) {
+        return this.deleteRefused(data, `The integration was not deleted: ${failure(err)}`)
+      }
+      if (stillThere === null) {
+        return this.deleteRefused(data, 'Whether the integration was deleted is not known: the integrations list ' +
+          `shows it only if it was not. The error: ${failure(err)}`)
+      }
     }
     // Back to the list, which no longer shows it, and says it was deleted
-    navigateTo(`/integrations?deleted=${data.integration.id}`)
+    sessionStorage.setItem(DELETED_INTEGRATION_KEY, id)
+    navigateTo('/integrations')
+  },
+  deleteRefused(data, message) {
+    data.error = { message }
+    data.inProgress = false
+  },
+  // Deleted already, by another tab or another admin: this page is stale, so the dialog's way out is the list
+  deleteGone(data) {
+    data.gone = true
+    data.error = { message: 'This integration was not found: it may have been deleted already.' }
+    data.inProgress = false
+  },
+  backToList() {
+    navigateTo('/integrations')
   },
   async saveOptions(data) {
     data.error = null
