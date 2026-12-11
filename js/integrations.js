@@ -1,6 +1,6 @@
 import { getIntegrationLog, getIntegrations, getOrganizations, getProviders, updateIntegrationStatus } from './api-client'
 import Alpine from 'alpinejs'
-import { delay, getIntegrationConfig, getProviderConfig, getQueryParams } from './common/utils'
+import { delay, getIntegrationConfig, getProviderConfig, getQueryParams, removeQueryParam } from './common/utils'
 import table from './plugins/table'
 import modal from './plugins/modal'
 
@@ -29,6 +29,17 @@ async function loadLogPage(data, page) {
 export const integrations = {
   setTitle: () => {
     Alpine.store('title').set('Integrations')
+  },
+
+  // Back from a delete on the integration's page (?deleted=<id>): say so once, and drop the parameter so that a
+  // reload does not say it again. The alert renders HTML, so only an id goes into it
+  noticeDeleted: () => {
+    const { deleted } = getQueryParams()
+    if (deleted === undefined) return
+    removeQueryParam('deleted')
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(deleted)) {
+      Alpine.store('alert').set('info', `Integration ${deleted} deleted.`)
+    }
   },
 
   // Table

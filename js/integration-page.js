@@ -1,12 +1,18 @@
 import Alpine from 'alpinejs'
-import { getIdFromPath, getIntegrationConfig } from './common/utils'
+import { getIdFromPath, getIntegrationConfig, navigateTo } from './common/utils'
+import moment from 'moment'
 import {
+  deleteIntegration,
+  getEvents,
   getIntegration,
   updateIntegrationOptions,
   updateIntegrationStatus,
   updateProviderConfiguration
 } from './api-client'
 import modal from './plugins/modal'
+
+// The statuses an integration can be deleted in: the engine has no jobs for it
+const DELETABLE_STATUSES = ['STOPPED', 'NEW']
 
 export const integrationPage = {
   integration: {},
@@ -26,6 +32,26 @@ export const integrationPage = {
       if (self.page) {
         await self.page.loadIntegration()
       }
+    }
+  }),
+  deleteModal: modal({
+    ref: 'deleteModal',
+    // A delete in flight can take as long as the engine's answer: no closing it on a stray click or Escape
+    modalOptions: { backdrop: 'static', closable: false },
+    data: {
+      integration: null,
+      confirmText: '',
+      inProgress: false,
+      error: null,
+      recent: {}
+    },
+    onShow: (self, data) => {
+      self.page.loadRecentOrders(data)
+      data.confirmText = ''
+      data.inProgress = false
+      data.error = null
+      // The safe choice has the focus: Enter or Space on opening cancels
+      setTimeout(() => document.getElementById('delete-cancel')?.focus(), 0)
     }
   }),
   optionsModal: modal({
@@ -66,6 +92,7 @@ export const integrationPage = {
   }),
   async init() {
     this.actionModal.page = this
+    this.deleteModal.page = this
     this.optionsModal.page = this
     this.providerConfigModal.page = this
     await this.loadIntegration()
@@ -94,6 +121,51 @@ export const integrationPage = {
           message: err.body.error
         }
       })
+  },
+  // How recently orders came through it: one the PIMS still uses must not be deleted unseen. The admin events
+  // route reads at most 31 days, which is the window that matters here
+  async loadRecentOrders(data) {
+    data.recent = { loading: true }
+    const date = [moment().subtract(30, 'days').startOf('day').toISOString(), moment().endOf('day').toISOString()]
+    try {
+      const page = await getEvents({ integrations: [data.integration.id], types: ['order:created'], date }, 1, 1)
+      data.recent = { total: page.total, capped: page.totalCapped, latest: page.data[0]?.createdAt }
+    } catch (err) {
+      data.recent = { error: true }
+    }
+  },
+  canDelete() {
+    return DELETABLE_STATUSES.includes(this.integration.status)
+  },
+  // Called as page.confirmDelete from the dialog, so that `this` is the page and not the dialog's merged scope (whose
+  // `integration` would take the page's assignments). It re-reads the status first: the page may be stale, as another
+  // admin or a batch start may have started it since. The route stops it in the engine before deleting, but answers
+  // 200 whether or not that stop worked: a running integration is stopped through Stop, which reports a failure, and
+  // is never deleted from here
+  async confirmDelete(data) {
+    data.error = null
+    data.inProgress = true
+    try {
+      const current = await getIntegration(data.integration.id)
+      if (!DELETABLE_STATUSES.includes(current.status)) {
+        await this.loadIntegration()
+        data.integration = this.integration
+        data.error = { message: `It is ${current.status} now. Stop it first: only a stopped or new integration can be deleted.` }
+        data.inProgress = false
+        return
+      }
+      await deleteIntegration(data.integration.id)
+    } catch (err) {
+      data.error = {
+        message: err.status === 404
+          ? 'This integration was not found: it may have been deleted already.'
+          : `The integration was not deleted: ${err.body?.error || err.body?.message || err.message}`
+      }
+      data.inProgress = false
+      return
+    }
+    // Back to the list, which no longer shows it, and says it was deleted
+    navigateTo(`/integrations?deleted=${data.integration.id}`)
   },
   async saveOptions(data) {
     data.error = null
