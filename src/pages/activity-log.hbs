@@ -1,0 +1,98 @@
+{{!< base}}
+
+<main class="h-full overflow-y-auto" x-data="activity_log">
+  <div class="container px-6 mx-auto grid">
+    <h2 class="my-6 text-2xl font-semibold text-gray-700 dark:text-gray-200">
+      Activity Log
+    </h2>
+
+    <!-- Table -->
+    <div x-data="table">
+      {{#> table}}
+        {{#*inline "tableHeader"}}
+          <tr>
+            <th scope="col" class="px-4 py-3 w-[14%]">
+              When
+            </th>
+            <th scope="col" class="px-4 py-3 w-[16%]">
+              Practice (Organization)
+            </th>
+            <th scope="col" class="px-4 py-3 w-[8%]">
+              Provider
+            </th>
+            <th scope="col" class="px-4 py-3 w-[20%]">
+              Integration
+            </th>
+            <th scope="col" class="px-4 py-3 w-[7%]">
+              Action
+            </th>
+            <th scope="col" class="px-4 py-3 w-[12%]">
+              By
+            </th>
+            <th scope="col" class="px-4 py-3 w-[16%]">
+              Result
+            </th>
+            <th scope="col" class="px-4 py-3 w-[7%] text-center">
+              Details
+            </th>
+          </tr>
+        {{/inline}}
+        {{#*inline "tableRows"}}
+          <template x-for="entry in items" :key="entry.id">
+            <tr class="bg-white border-b dark:bg-gray-800 dark:border-gray-700
+                       hover:bg-gray-50 dark:hover:bg-gray-600 align-top">
+              <td class="px-4 py-3" x-date="entry.createdAt"></td>
+              <td class="px-4 py-3">
+                <div class="font-semibold text-gray-900 dark:text-white truncate"
+                     :title="entry.context?.practice?.name || '—'"
+                     x-text="entry.context?.practice?.name || '—'"></div>
+                <div class="text-xs text-gray-500 dark:text-gray-400 truncate"
+                     :title="entry.context?.organization?.name || ''"
+                     x-text="entry.context?.organization?.name || ''"></div>
+              </td>
+              <td class="px-4 py-3" x-text="entry.providerLabel"></td>
+              <td class="px-4 py-3">
+                <template x-if="!entry.context?.deleted">
+                  <a :href="entry.integrationUrl"
+                     class="font-medium text-blue-600 dark:text-blue-500 hover:underline break-all"
+                     x-text="entry.resourceId"></a>
+                </template>
+                <template x-if="entry.context?.deleted">
+                  <div class="flex items-start gap-2">
+                    <span class="break-all text-gray-500 dark:text-gray-400" x-text="entry.resourceId"></span>
+                    <span class="flex-shrink-0 px-2 py-0.5 text-xs font-semibold leading-tight rounded-full text-gray-700 bg-gray-100 dark:bg-gray-700 dark:text-gray-300">
+                      Deleted
+                    </span>
+                  </div>
+                </template>
+              </td>
+              <td class="px-4 py-3 capitalize" x-text="entry.action"></td>
+              <td class="px-4 py-3 break-words">
+                <span x-text="entry.actor"></span>
+                <span class="text-xs text-gray-500" x-text="`(${entry.actorType})`"></span>
+              </td>
+              <td class="px-4 py-3">
+                <span class="text-green-700 dark:text-green-400" x-show="!entry.error">OK</span>
+                <span class="block truncate text-red-700 dark:text-red-400"
+                      :title="entry.error"
+                      x-show="entry.error"
+                      x-text="entry.error"></span>
+              </td>
+              <td class="px-4 py-3 text-center">
+                <button type="button"
+                        class="font-medium text-blue-600 dark:text-blue-500 hover:underline"
+                        @click="openDetailModal(entry)">
+                  Show
+                </button>
+              </td>
+            </tr>
+          </template>
+        {{/inline}}
+      {{/table}}
+    </div>
+  </div>
+
+  <div x-data="detailModal">
+    {{> activity-log/modal }}
+  </div>
+</main>

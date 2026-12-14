@@ -409,15 +409,19 @@ export const getExternalRequest = async (id) => {
   return await apiGet(`/external-requests/${id}`)
 }
 
-export const getPractices = async ({ ids, search }, page, limit) => {
-  let qs = `page=${page}&limit=${limit}`
+export const getPractices = async ({ ids, search, includeInactive }, page, limit) => {
+  const params = new URLSearchParams({ page, limit })
   if (ids !== undefined) {
-    qs += `&ids=${ids.join(',')}`
+    params.set('ids', ids.join(','))
   }
   if (search !== undefined) {
-    qs += `&search=${search}`
+    params.set('search', search)
   }
-  return await apiGet(`/practices?${qs}`)
+  // Practices whose integrations are stopped, new or deleted only show up with this flag
+  if (includeInactive === true) {
+    params.set('includeInactive', 'true')
+  }
+  return await apiGet(`/practices?${params.toString()}`)
 }
 
 export const getTransactionLogs = async (accessionId) => {
@@ -430,4 +434,33 @@ export const getOrderStats = async (stat, { startDate, endDate }) => {
     qs += `&stat=${stat}`
   }
   return await apiGet(`/orders/stats?${qs}`)
+}
+
+export const getActivityLog = async (
+  { practices, organizations, providers, actions, actor, integrationId, date }, page, limit
+) => {
+  const params = new URLSearchParams({ page, limit })
+  if (practices !== undefined) {
+    params.set('practices', practices.join(','))
+  }
+  if (organizations !== undefined) {
+    params.set('organizations', organizations.join(','))
+  }
+  if (providers !== undefined) {
+    params.set('providers', providers.join(','))
+  }
+  if (actions !== undefined) {
+    params.set('actions', actions.join(','))
+  }
+  if (actor !== undefined) {
+    params.set('actor', actor)
+  }
+  if (integrationId !== undefined) {
+    params.set('integrationId', integrationId)
+  }
+  if (date !== undefined) {
+    params.set('startDate', date[0])
+    params.set('endDate', date[1])
+  }
+  return await apiGet(`/activity-log?${params.toString()}`)
 }

@@ -15,6 +15,7 @@ import { integrationPage } from './integration-page'
 import { providerConfigurations } from './provider-configurations'
 import { providerConfigurationPage } from './provider-configuration-page'
 import { externalRequests } from './external-requests'
+import { activityLog } from './activity-log'
 import republishPanel from './republish-panel'
 import reportPdfPanel from './report-pdf-panel'
 import dateDirective from './directives/dateDirective'
@@ -107,6 +108,12 @@ window.data = {
       url: `${config.get('UI_BASE')}/external-requests`,
       name: 'External Requests',
       icon: 'M3 6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6Zm14.25 6a.75.75 0 0 1-.22.53l-2.25 2.25a.75.75 0 1 1-1.06-1.06L15.44 12l-1.72-1.72a.75.75 0 1 1 1.06-1.06l2.25 2.25c.141.14.22.331.22.53Zm-10.28-.53a.75.75 0 0 0 0 1.06l2.25 2.25a.75.75 0 1 0 1.06-1.06L8.56 12l1.72-1.72a.75.75 0 1 0-1.06-1.06l-2.25 2.25Z'
+    },
+    {
+      slug: 'activity-log',
+      url: `${config.get('UI_BASE')}/activity-log`,
+      name: 'Activity Log',
+      icon: 'M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z'
     },
     {
       slug: 'refs',
@@ -210,6 +217,7 @@ window.integrationPage = integrationPage
 window.providerConfigurations = providerConfigurations
 window.providerConfigurationPage = providerConfigurationPage
 window.external_requests = externalRequests
+window.activity_log = activityLog
 window.practices = practices
 window.transaction_logs = transactionLogs
 Alpine.start()

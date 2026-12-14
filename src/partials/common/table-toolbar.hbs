@@ -34,6 +34,13 @@
             </div>
           </template>
 
+          <!-- Filter by action -->
+          <template x-if="filter.action">
+            <div x-filter-dropdown="action">
+              {{> common/filter-dropdown }}
+            </div>
+          </template>
+
           <!-- Filter by date -->
           <template x-if="filter.date">
             <div x-filter-dropdown="date">

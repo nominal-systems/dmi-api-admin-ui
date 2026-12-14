@@ -62,10 +62,14 @@ export function defaultDateFilterValue() {
   return moment().startOf('day').format(DATE_FORMAT)
 }
 
+export function defaultLast7DaysDateFilterValue() {
+  return `${moment().subtract(6, 'days').startOf('day').format(DATE_FORMAT)}-${defaultDateFilterValue()}`
+}
+
 export function dateFilterPresets() {
   const today = defaultDateFilterValue()
   const yesterday = `${moment().subtract(1, 'days').startOf('day').format(DATE_FORMAT)}`
-  const lastWeek = `${moment().subtract(6, 'days').startOf('day').format(DATE_FORMAT)}-${today}`
+  const lastWeek = defaultLast7DaysDateFilterValue()
   const lastMonth = `${moment().subtract(29, 'days').startOf('day').format(DATE_FORMAT)}-${today}`
   return [
     { label: 'Today', value: today },
@@ -75,22 +79,22 @@ export function dateFilterPresets() {
   ]
 }
 
-export function dateFilterConfig() {
+export function dateFilterConfig({ defaultValue = defaultDateFilterValue } = {}) {
   return {
     id: 'date',
     type: 'date',
     label: 'Date',
     updateQuery: true,
     toggleEnabled: false,
-    defaultValue: defaultDateFilterValue,
+    defaultValue,
     items: dateFilterPresets
   }
 }
 
-export function parseDateRangeQuery(dateParam) {
-  // Fall back to today when the value is missing or not in the filter's format
+export function parseDateRangeQuery(dateParam, fallbackValue = defaultDateFilterValue()) {
+  // Fall back to the page default when the value is missing or not in the filter's format
   const isValid = dateParam && dateFilterValueToDates(dateParam) !== null
-  return parseDateRange(isValid ? dateParam : defaultDateFilterValue())
+  return parseDateRange(isValid ? dateParam : fallbackValue)
 }
 
 // Converts a `YYYYMMDD[-YYYYMMDD]` filter value into its [start, end] dates, or null when the value

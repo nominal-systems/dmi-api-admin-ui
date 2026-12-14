@@ -4,7 +4,11 @@ const defaultOptions = {
   placeholder: 'Search...',
   label: 'Search',
   // The page query parameter that holds the search
-  param: 'search'
+  param: 'search',
+  // Other query parameters that may hold the same search (e.g. an exact ID)
+  aliasParams: [],
+  // Picks the query parameter that holds the submitted term; defaults to `param`
+  resolveParam: null
 }
 
 export default function (Alpine) {
@@ -24,7 +28,10 @@ function handleRoot(el, Alpine, options) {
   Alpine.bind(el, {
     'x-data'() {
       const queryParams = getQueryParams()
-      this.query = queryParams[options.param] || null
+      const value = [options.param, ...options.aliasParams]
+        .map((param) => queryParams[param])
+        .find((query) => !isNullOrUndefinedOrEmpty(query)) || null
+      this.query = value
       return {
         placeholder: options.placeholder,
         label: options.label,
@@ -34,15 +41,23 @@ function handleRoot(el, Alpine, options) {
           this.query = null
           this.dirty = false
           removeQueryParam(options.param)
+          options.aliasParams.forEach((param) => removeQueryParam(param))
           this.$dispatch('filter', {
             page: 1
           })
         },
         search() {
-          this.dirty = !isNullOrUndefinedOrEmpty(this.query)
-          setQueryParam(options.param, this.query)
+          const trimmed = this.query?.trim() || null
+          this.query = trimmed
+          removeQueryParam(options.param)
+          options.aliasParams.forEach((param) => removeQueryParam(param))
+          this.dirty = !isNullOrUndefinedOrEmpty(trimmed)
+          if (this.dirty) {
+            const param = options.resolveParam ? options.resolveParam(trimmed) : options.param
+            setQueryParam(param, trimmed)
+          }
           this.$dispatch('filter', {
-            query: this.query,
+            query: trimmed || null,
             page: 1
           })
         }
