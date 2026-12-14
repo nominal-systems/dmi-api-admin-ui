@@ -38,7 +38,7 @@ export const integrations = {
     if (deleted === null) return
     sessionStorage.removeItem(DELETED_INTEGRATION_KEY)
     if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(deleted)) {
-      Alpine.store('alert').set('info', `Integration ${deleted} deleted.`)
+      Alpine.store('alert').set('info', `Integration ${deleted} removed.`)
     }
   },
 

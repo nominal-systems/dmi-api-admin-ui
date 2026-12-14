@@ -193,12 +193,12 @@ export const integrationPage = {
         await this.loadIntegration()
         data.integration = this.integration
         return this.deleteRefused(data,
-          `It is ${current.status} now. Stop it first: only a stopped or new integration can be deleted.`)
+          `It is ${current.status} now. Stop it first: only a stopped or new integration can be removed.`)
       }
     } catch (err) {
       return err.status === 404
         ? this.deleteGone(data)
-        : this.deleteRefused(data, `The integration was not deleted: ${failure(err)}`)
+        : this.deleteRefused(data, `The integration was not removed: ${failure(err)}`)
     }
     try {
       await deleteIntegration(id)
@@ -207,13 +207,13 @@ export const integrationPage = {
         return this.deleteGone(data)
       }
       if (refused(err)) {
-        return this.deleteRefused(data, `The integration was not deleted: ${failure(err)}`)
+        return this.deleteRefused(data, `The integration was not removed: ${failure(err)}`)
       }
       // The delete may have run: ask again. Still there is "not deleted" only when dmi-api answered; when the answer
       // was lost, dmi-api may still be waiting for the engine, and deletes it after
       const stillThere = await exists(id)
       if (stillThere === true && !answerLost(err)) {
-        return this.deleteRefused(data, `The integration was not deleted: ${failure(err)}`)
+        return this.deleteRefused(data, `The integration was not removed: ${failure(err)}`)
       }
       if (stillThere !== false) {
         return this.deleteUnknown(data, failure(err), answerLost(err))
@@ -235,16 +235,16 @@ export const integrationPage = {
   // Deleted already, by another tab or another admin: this page is stale, so the dialog's way out is the list
   deleteGone(data) {
     data.done = true
-    data.error = { message: 'This integration was not found: it may have been deleted already.' }
+    data.error = { message: 'This integration was not found: it may have been removed already.' }
     data.inProgress = false
   },
   // Not known whether it was deleted: no second try from here, where it may run beside the first. The list tells
   deleteUnknown(data, reason, mayStillRun) {
     data.done = true
     data.error = {
-      message: 'Whether the integration was deleted is not known' +
-        (mayStillRun ? ' yet: dmi-api may still be deleting it.' : '.') +
-        ` The integrations list shows it only if it was not deleted. The error: ${reason}`
+      message: 'Whether the integration was removed is not known' +
+        (mayStillRun ? ' yet: dmi-api may still be removing it.' : '.') +
+        ` The integrations list shows it only if it was not removed. The error: ${reason}`
     }
     data.inProgress = false
   },
