@@ -13,12 +13,23 @@ import {
 import modal from './plugins/modal'
 
 // What a failed request says, for the delete dialog: the API's message, or else the HTTP status (an error page's HTML
-// is no message), or the network error
+// is no message). An error the client made itself (a network failure, an expired session) has no body: its message
 function failure(err) {
   if (err.body && typeof err.body === 'object') {
     return err.body.error || err.body.message || `HTTP ${err.status}`
   }
-  return err.status ? `HTTP ${err.status} ${err.statusText || ''}`.trim() : err.message
+  return 'body' in err ? `HTTP ${err.status} ${err.statusText || ''}`.trim() : err.message
+}
+
+// A refusal: dmi-api, or a proxy, turned the request down before the delete ran (401, 403, 400…)
+function refused(err) {
+  return err.status >= 400 && err.status < 500 && err.status !== 408
+}
+
+// No answer from dmi-api: the connection failed, or a proxy gave up (408, 502, 503, 504). dmi-api may still be
+// deleting it, since it waits for the engine to stop it first
+function answerLost(err) {
+  return !err.status || [408, 502, 503, 504].includes(err.status)
 }
 
 // Whether the integration is still there: true, false (a 404), or null when that cannot be told either
@@ -33,6 +44,8 @@ async function exists(integrationId) {
 
 export const integrationPage = {
   integration: {},
+  // Its id, when the integration was not found: a link from Events or the logs can lead to a deleted one
+  missingId: null,
   actionModal: modal({
     ref: 'integrationModal',
     data: {
@@ -60,7 +73,8 @@ export const integrationPage = {
       confirmText: '',
       inProgress: false,
       error: null,
-      gone: false,
+      // Nothing more to do here: the dialog's way out is the list
+      done: false,
       recent: {}
     },
     onShow: (self, data) => {
@@ -68,7 +82,7 @@ export const integrationPage = {
       data.confirmText = ''
       data.inProgress = false
       data.error = null
-      data.gone = false
+      data.done = false
       // The safe choice has the focus: Enter or Space on opening cancels
       setTimeout(() => document.getElementById('delete-cancel')?.focus(), 0)
     }
@@ -114,7 +128,15 @@ export const integrationPage = {
     this.deleteModal.page = this
     this.optionsModal.page = this
     this.providerConfigModal.page = this
-    await this.loadIntegration()
+    try {
+      await this.loadIntegration()
+    } catch (err) {
+      if (err.status !== 404) {
+        throw err
+      }
+      this.missingId = getIdFromPath()
+      Alpine.store('title').set('Integration not found')
+    }
   },
   async loadIntegration() {
     const integration = await getIntegration(getIdFromPath())
@@ -184,19 +206,26 @@ export const integrationPage = {
       if (err.status === 404) {
         return this.deleteGone(data)
       }
-      // The answer can be lost after dmi-api deleted it, as when a proxy gives up while dmi-api waits for the engine:
-      // ask again before saying it was not deleted
-      const stillThere = await exists(id)
-      if (stillThere === true) {
+      if (refused(err)) {
         return this.deleteRefused(data, `The integration was not deleted: ${failure(err)}`)
       }
-      if (stillThere === null) {
-        return this.deleteRefused(data, 'Whether the integration was deleted is not known: the integrations list ' +
-          `shows it only if it was not. The error: ${failure(err)}`)
+      // The delete may have run: ask again. Still there is "not deleted" only when dmi-api answered; when the answer
+      // was lost, dmi-api may still be waiting for the engine, and deletes it after
+      const stillThere = await exists(id)
+      if (stillThere === true && !answerLost(err)) {
+        return this.deleteRefused(data, `The integration was not deleted: ${failure(err)}`)
+      }
+      if (stillThere !== false) {
+        return this.deleteUnknown(data, failure(err), answerLost(err))
       }
     }
-    // Back to the list, which no longer shows it, and says it was deleted
-    sessionStorage.setItem(DELETED_INTEGRATION_KEY, id)
+    // Back to the list, which no longer shows it, and says it was deleted. Without storage it says nothing: the
+    // integration is deleted all the same
+    try {
+      sessionStorage.setItem(DELETED_INTEGRATION_KEY, id)
+    } catch (_) {
+      // no notice
+    }
     navigateTo('/integrations')
   },
   deleteRefused(data, message) {
@@ -205,8 +234,18 @@ export const integrationPage = {
   },
   // Deleted already, by another tab or another admin: this page is stale, so the dialog's way out is the list
   deleteGone(data) {
-    data.gone = true
+    data.done = true
     data.error = { message: 'This integration was not found: it may have been deleted already.' }
+    data.inProgress = false
+  },
+  // Not known whether it was deleted: no second try from here, where it may run beside the first. The list tells
+  deleteUnknown(data, reason, mayStillRun) {
+    data.done = true
+    data.error = {
+      message: 'Whether the integration was deleted is not known' +
+        (mayStillRun ? ' yet: dmi-api may still be deleting it.' : '.') +
+        ` The integrations list shows it only if it was not deleted. The error: ${reason}`
+    }
     data.inProgress = false
   },
   backToList() {
