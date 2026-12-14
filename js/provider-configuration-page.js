@@ -2,7 +2,7 @@ import Alpine from 'alpinejs'
 import table from './plugins/table'
 import modal from './plugins/modal'
 import config from './config'
-import { getIdFromPath, getIntegrationConfig, getProviderConfig } from './common/utils'
+import { getIdFromPath, getIntegrationConfig, getProviderConfig, integrationUrl } from './common/utils'
 import { getIntegrations, getProviderConfiguration, updateProviderConfiguration } from './api-client'
 
 export const providerConfigurationPage = {
@@ -16,7 +16,7 @@ export const providerConfigurationPage = {
       integrations.forEach(integration => {
         const cfg = getIntegrationConfig(integration.status)
         integration.color = cfg.color
-        integration.url = `${config.get('UI_BASE')}/integrations/${integration.id}`
+        integration.pageUrl = integrationUrl(integration.id)
         integration.providerLabel = getProviderConfig(integration.providerConfiguration.providerId).label
       })
     }

@@ -27,7 +27,8 @@
           </th>
           <td class="px-4 py-3 text-xs">
             <div class="flex items-center gap-1.5">
-              <span x-text="integration.id"></span>
+              <a :href="integration.pageUrl" class="text-blue-600 dark:text-blue-500 hover:underline"
+                 x-text="integration.id"></a>
               <template x-if="integration.tooltipData && integration.tooltipData.length > 0">
                 <div class="relative flex-shrink-0">
                   <span class="text-gray-400 hover:text-blue-500 dark:text-gray-500 dark:hover:text-blue-400 cursor-default"
