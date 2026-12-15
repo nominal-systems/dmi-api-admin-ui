@@ -32,7 +32,7 @@ export const events = {
           events.filter((event) => !isNullOrUndefined(event.practiceId)).map((event) => event.practiceId)
         )]
         const practices = practiceIds.length
-          ? (await getPractices({ ids: practiceIds }, 1, 1000)).data
+          ? (await getPractices({ ids: practiceIds, includeInactive: true }, 1, 1000)).data
           : []
         events.forEach((event) => {
           event.provider = getProviderConfig(event.providerId) || {}

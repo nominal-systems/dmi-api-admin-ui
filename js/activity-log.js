@@ -2,10 +2,18 @@ import Alpine from 'alpinejs'
 import { getActivityLog, getOrganizations, getPractices, getProviders } from './api-client'
 import table from './plugins/table'
 import modal from './plugins/modal'
-import { getProviderConfig, getQueryParams, integrationUrl } from './common/utils'
+import {
+  getProviderConfig,
+  getQueryParams,
+  integrationUrl,
+  removeQueryParam,
+  setQueryParam
+} from './common/utils'
 import {
   dateFilterConfig,
+  dateFilterValueToDates,
   defaultLast7DaysDateFilterValue,
+  parseDateRange,
   parseDateRangeQuery,
   validateDateRangeLimit
 } from './common/date-utils'
@@ -15,6 +23,8 @@ const UUID_REGEX = new RegExp(
   '00000000-0000-0000-0000-000000000000)$',
   'i'
 )
+
+const formatPracticeLabel = (practice) => (practice.deletedAt ? `${practice.name} (deleted)` : practice.name)
 
 export const activityLog = () => {
   return {
@@ -29,21 +39,36 @@ export const activityLog = () => {
         items: async (search) => {
           return (await getPractices({ search, includeInactive: true }, 1, 20)).data.map((practice) => {
             return {
-              label: practice.name,
+              label: formatPracticeLabel(practice),
               value: practice.id
             }
           })
         },
         selected: async (id) => {
           const practice = (await getPractices({ ids: [id], includeInactive: true }, 1, 1)).data[0]
-          return practice ? { label: practice.name, value: practice.id } : null
+          return practice ? { label: formatPracticeLabel(practice), value: practice.id } : null
         }
       },
       _search: {
         placeholder: 'Search by actor or integration ID...',
         param: 'actor',
         aliasParams: ['integrationId'],
-        resolveParam: (value) => (UUID_REGEX.test(value) ? 'integrationId' : 'actor')
+        resolveParam: (value) => (UUID_REGEX.test(value) ? 'integrationId' : 'actor'),
+        onSearch: (param) => {
+          if (param === 'integrationId') {
+            removeQueryParam('date')
+            window.dispatchEvent(new CustomEvent('syncFilter', { detail: { id: 'date' } }))
+          } else if (!getQueryParams().date) {
+            setQueryParam('date', defaultLast7DaysDateFilterValue(), { replace: true })
+            window.dispatchEvent(new CustomEvent('syncFilter', { detail: { id: 'date' } }))
+          }
+        },
+        onClear: () => {
+          if (!getQueryParams().date) {
+            setQueryParam('date', defaultLast7DaysDateFilterValue(), { replace: true })
+            window.dispatchEvent(new CustomEvent('syncFilter', { detail: { id: 'date' } }))
+          }
+        }
       },
       filter: {
         organization: {
@@ -93,7 +118,9 @@ export const activityLog = () => {
             ]
           }
         },
-        date: dateFilterConfig({ defaultValue: defaultLast7DaysDateFilterValue })
+        date: dateFilterConfig({
+          defaultValue: () => (getQueryParams().integrationId?.trim() ? null : defaultLast7DaysDateFilterValue())
+        })
       },
       getPage: async (page, pageSize) => {
         const query = getQueryParams()
@@ -103,9 +130,13 @@ export const activityLog = () => {
         const actions = query.action ? query.action.split(',') : undefined
         const actor = query.actor?.trim() || undefined
         const integrationId = query.integrationId?.trim() || undefined
-        // Searches are always bounded: default to the last 7 days when the date filter is missing
-        const date = parseDateRangeQuery(query.date, defaultLast7DaysDateFilterValue())
-        validateDateRangeLimit(date)
+        // Integration history is unbounded unless a date filter is set; other searches default to the last 7 days
+        const date = integrationId
+          ? (query.date && dateFilterValueToDates(query.date) !== null ? parseDateRange(query.date) : undefined)
+          : parseDateRangeQuery(query.date, defaultLast7DaysDateFilterValue())
+        if (!integrationId) {
+          validateDateRangeLimit(date)
+        }
 
         return await getActivityLog(
           { practices, organizations, providers, actions, actor, integrationId, date },

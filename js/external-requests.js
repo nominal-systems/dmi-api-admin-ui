@@ -59,7 +59,7 @@ export const externalRequests = () => {
             .map((req) => req.practiceId)
         )]
         const practices = practiceIds.length
-          ? (await getPractices({ ids: practiceIds }, 1, 1000)).data
+          ? (await getPractices({ ids: practiceIds, includeInactive: true }, 1, 1000)).data
           : []
         externalRequests.forEach((req) => {
           req.providerLabel = getProviderConfig(req.provider).label

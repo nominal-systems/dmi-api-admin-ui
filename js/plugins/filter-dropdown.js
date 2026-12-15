@@ -1,6 +1,6 @@
 import { Dropdown } from 'flowbite'
 import { getQueryParams, removeQueryParam, setQueryParam } from '../common/utils'
-import { dateFilterPresets } from '../common/date-utils'
+import { dateFilterPresets, dateFilterValueToDates } from '../common/date-utils'
 
 export default function (Alpine) {
   const defaultConfig = {
@@ -110,6 +110,20 @@ function handleRoot(el, Alpine, config) {
       } else {
         removeQueryParam(this._id)
       }
+    },
+    '@syncFilter.window'(ev) {
+      if (ev.detail?.id !== this._id) {
+        return
+      }
+      const raw = getQueryParams()[this._id]
+      const selected = raw ? raw.split(',') : []
+      this.items.forEach((item) => {
+        item.checked = selected.includes(item.value)
+      })
+      el.querySelectorAll('[x-filter-dropdown\\:item] input').forEach((input) => {
+        input.checked = selected.includes(input.value)
+      })
+      this.dirty = Boolean(raw)
     }
   })
 }
@@ -152,6 +166,27 @@ function handleDatepicker(el, Alpine) {
       picker?.jumpToDate(new Date())
       $datePickerRadioInput.checked = false
     },
+    '@syncFilter.window'(ev) {
+      if (ev.detail?.id !== this._id) {
+        return
+      }
+      const date = getQueryParams().date
+      const presetValues = dateFilterPresets().map((preset) => preset.value)
+      const picker = $datePickerInput._flatpickr
+      if (date && !presetValues.includes(date)) {
+        this.datePickerValue = date
+        $datePickerRadioInput.checked = true
+        const dates = dateFilterValueToDates(date)
+        if (dates) {
+          picker?.setDate(dates, false)
+        }
+      } else {
+        this.datePickerValue = null
+        picker?.clear()
+        picker?.jumpToDate(new Date())
+        $datePickerRadioInput.checked = false
+      }
+    },
     '@datePickerInput'(ev) {
       if (ev.detail.date === this.datePickerValue && $datePickerRadioInput.checked) {
         return
@@ -159,6 +194,7 @@ function handleDatepicker(el, Alpine) {
 
       this.datePickerValue = ev.detail.date
       $datePickerRadioInput.checked = true
+      this.dirty = true
       setQueryParam(this._id, this.datePickerValue)
       this.$dispatch('filter', { page: 1 })
     }

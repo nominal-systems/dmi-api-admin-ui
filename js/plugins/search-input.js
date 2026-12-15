@@ -8,7 +8,9 @@ const defaultOptions = {
   // Other query parameters that may hold the same search (e.g. an exact ID)
   aliasParams: [],
   // Picks the query parameter that holds the submitted term; defaults to `param`
-  resolveParam: null
+  resolveParam: null,
+  onSearch: null,
+  onClear: null
 }
 
 export default function (Alpine) {
@@ -42,6 +44,9 @@ function handleRoot(el, Alpine, options) {
           this.dirty = false
           removeQueryParam(options.param)
           options.aliasParams.forEach((param) => removeQueryParam(param))
+          if (options.onClear) {
+            options.onClear()
+          }
           this.$dispatch('filter', {
             page: 1
           })
@@ -52,9 +57,13 @@ function handleRoot(el, Alpine, options) {
           removeQueryParam(options.param)
           options.aliasParams.forEach((param) => removeQueryParam(param))
           this.dirty = !isNullOrUndefinedOrEmpty(trimmed)
+          let param = null
           if (this.dirty) {
-            const param = options.resolveParam ? options.resolveParam(trimmed) : options.param
+            param = options.resolveParam ? options.resolveParam(trimmed) : options.param
             setQueryParam(param, trimmed)
+          }
+          if (options.onSearch) {
+            options.onSearch(param, trimmed)
           }
           this.$dispatch('filter', {
             query: trimmed || null,
